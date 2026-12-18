@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instagram para MP4</title>
+<style>
+  :root{
+    --papel:#EEF2F0; --tinta:#14231D; --verde:#1F6B52; --verde-esc:#15503C;
+    --linha:#C5D1CB; --erro:#A62B2B;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --papel:#101A16; --tinta:#E6EEEA; --verde:#4FB58D; --verde-esc:#6FCBA6; --linha:#2B3C35; --erro:#F08A8A; }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--papel); color:var(--tinta);
+    font:17px/1.55 "Iowan Old Style","Palatino Linotype",Georgia,serif;
+    display:grid; place-items:center; padding:24px;
+  }
+  main{width:100%; max-width:560px}
+  h1{font-size:2.4rem; line-height:1.1; margin:0 0 .4em; letter-spacing:-.01em; font-weight:700}
+  p.sub{margin:0 0 1.6em; max-width:46ch}
+  .campo{display:flex; border:2px solid var(--tinta); border-radius:2px}
+  .campo:focus-within{outline:3px solid var(--verde); outline-offset:2px}
+  input{
+    flex:1; min-width:0; border:0; background:transparent; color:inherit;
+    font:inherit; padding:14px 16px; outline:none;
+  }
+  button{
+    border:0; background:var(--verde); color:#fff; font:inherit; font-weight:700;
+    padding:0 22px; cursor:pointer;
+  }
+  button:hover{background:var(--verde-esc)}
+  button:focus-visible{outline:3px solid var(--tinta); outline-offset:-5px}
+  button:disabled{opacity:.6; cursor:progress}
+  #status{min-height:1.6em; margin:14px 0 0; font-size:.95rem}
+  #status.erro{color:var(--erro); white-space:pre-line}
+  small{display:block; margin-top:2.2em; padding-top:1em; border-top:1px solid var(--linha); font-size:.85rem; opacity:.85}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cole o link, receba o MP4.</h1>
+  <p class="sub">Funciona com posts, reels e IGTV públicos do Instagram.</p>
+
+  <div class="campo">
+    <input id="url" type="url" inputmode="url" autocomplete="off"
+           placeholder="https://www.instagram.com/reel/…" aria-label="Link do Instagram">
+    <button id="go">Baixar MP4</button>
+  </div>
+  <div class="campo" style="margin-top:10px">
+    <input id="token" type="password" autocomplete="off" placeholder="Token de acesso (se o servidor exigir)" aria-label="Token de acesso">
+  </div>
+  <p id="status" role="status"></p>
+
+  <small>Baixe apenas conteúdo seu ou que você tem permissão para usar. Respeite os direitos autorais e os Termos de Uso do Instagram.</small>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+try{ $("token").value = localStorage.getItem("token") || ""; }catch(e){}
+async function baixar(){
+  const url = $("url").value.trim();
+  const st = $("status"); st.className = ""; st.textContent = "";
+  if(!url){ st.className="erro"; st.textContent="Cole um link do Instagram."; return; }
+  try{ localStorage.setItem("token", $("token").value); }catch(e){}
+  $("go").disabled = true; st.textContent = "Baixando…";
+  try{
+    const r = await fetch("/api/baixar",{method:"POST",headers:{"Content-Type":"application/json","X-Token":$("token").value},body:JSON.stringify({url})});
+    if(!r.ok){ const j = await r.json(); throw new Error(j.erro || "Falha no download."); }
+    const nome = (r.headers.get("Content-Disposition")||"").match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = nome ? decodeURIComponent(nome[1]) : "video.mp4";
+    document.body.appendChild(a); a.click(); a.remove();
+    st.textContent = "Pronto. O arquivo foi salvo.";
+  }catch(e){ st.className="erro"; st.textContent = e.message; }
+  finally{ $("go").disabled = false; }
+}
+$("go").addEventListener("click", baixar);
+$("url").addEventListener("keydown", e => { if(e.key==="Enter") baixar(); });
+</script>
+</body>
+</html>
